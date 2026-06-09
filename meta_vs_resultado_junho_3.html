@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meta vs Resultado — Junho 2026 · MaisTODOS</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Lexend',Arial,sans-serif;background:#f5f5f5;color:#1a1a1a;min-height:100vh}
+
+  /* ── HEADER ── */
+  .header{background:#7200D6;padding:20px 32px;display:flex;align-items:center;justify-content:space-between}
+  .header-logo{background:#70E000;border:2px dashed #fff;border-radius:6px;padding:6px 16px;font-size:11px;color:#1a1a1a;font-weight:700;letter-spacing:.5px}
+  .header-title{color:#fff;font-size:22px;font-weight:800;line-height:1.2}
+  .header-sub{color:rgba(255,255,255,.75);font-size:13px;margin-top:2px}
+  .header-date{color:#70E000;font-size:13px;font-weight:700;text-align:right}
+
+  /* ── UPLOAD ZONE ── */
+  .upload-section{background:#fff;margin:24px 32px;border-radius:12px;padding:24px;border:0.5px solid #e0e0e0}
+  .upload-title{font-size:15px;font-weight:700;color:#7200D6;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .upload-card{border:2px dashed #c9a6f7;border-radius:10px;padding:20px;text-align:center;cursor:pointer;transition:background .2s;position:relative;background:#faf5ff}
+  .upload-card:hover{background:#f0e6ff}
+  .upload-card.loaded{border-color:#70E000;background:#f4ffe6;border-style:solid}
+  .upload-card input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .upload-icon{font-size:28px;margin-bottom:8px}
+  .upload-label{font-size:13px;font-weight:700;color:#7200D6;margin-bottom:4px}
+  .upload-hint{font-size:11px;color:#888}
+  .upload-status{font-size:11px;font-weight:700;margin-top:6px}
+  .upload-card.loaded .upload-status{color:#3a8a00}
+  .upload-card:not(.loaded) .upload-status{color:#999}
+
+  /* ── PROGRESS BAR HEADER ── */
+  .progress-header{background:#7200D6;margin:0 32px;border-radius:12px 12px 0 0;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
+  .progress-header h2{color:#fff;font-size:16px;font-weight:800}
+  .day-badge{background:#70E000;color:#1a1a1a;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px}
+
+  /* ── KPI STRIP ── */
+  .kpi-strip{background:#fff;margin:0 32px;padding:20px 24px;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;border-left:0.5px solid #e0e0e0;border-right:0.5px solid #e0e0e0}
+  .kpi-card{background:#f8f5ff;border-radius:10px;padding:14px 12px;text-align:center;border:0.5px solid #e6d9ff}
+  .kpi-card.total{background:#7200D6;border-color:#7200D6}
+  .kpi-label{font-size:10px;color:#7200D6;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+  .kpi-card.total .kpi-label{color:rgba(255,255,255,.8)}
+  .kpi-val{font-size:20px;font-weight:800;color:#7200D6}
+  .kpi-card.total .kpi-val{color:#70E000}
+  .kpi-sub{font-size:10px;color:#888;margin-top:2px}
+  .kpi-card.total .kpi-sub{color:rgba(255,255,255,.6)}
+
+  /* ── TABLE SECTION ── */
+  .table-section{background:#fff;margin:0 32px;padding:0 24px 24px;border-left:0.5px solid #e0e0e0;border-right:0.5px solid #e0e0e0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{background:#7200D6;color:#fff;padding:10px 12px;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  thead th:first-child{border-radius:8px 0 0 0}
+  thead th:last-child{border-radius:0 8px 0 0}
+  tbody tr{border-bottom:0.5px solid #f0e6ff}
+  tbody tr:hover{background:#faf5ff}
+  tbody tr.total-row{background:#f0e6ff;font-weight:700}
+  td{padding:12px;vertical-align:middle}
+  td.regional{font-weight:700;color:#7200D6;font-size:13px}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.center{text-align:center}
+
+  /* ── PROGRESS BARS ── */
+  .bar-wrap{display:flex;align-items:center;gap:8px}
+  .bar-bg{flex:1;background:#f0e6ff;border-radius:20px;height:8px;overflow:hidden;min-width:80px}
+  .bar-fill{height:100%;border-radius:20px;transition:width .4s ease}
+  .bar-pct{font-size:11px;font-weight:700;min-width:36px;text-align:right}
+
+  .green{background:#70E000}
+  .purple{background:#7200D6}
+  .magenta{background:#E5087E}
+  .amber{background:#f5a623}
+
+  .pct-green{color:#3a8a00}
+  .pct-purple{color:#7200D6}
+  .pct-magenta{color:#E5087E}
+  .pct-amber{color:#c47d00}
+
+  /* ── PROJ CHIP ── */
+  .chip{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+  .chip-green{background:#e8ffe0;color:#3a8a00}
+  .chip-ok{background:#f0e6ff;color:#7200D6}
+  .chip-warn{background:#fff4e0;color:#c47d00}
+  .chip-danger{background:#ffe6f0;color:#E5087E}
+
+  /* ── CHARTS SECTION ── */
+  .charts-section{background:#fff;margin:0 32px;padding:24px;border-left:0.5px solid #e0e0e0;border-right:0.5px solid #e0e0e0;border-top:0.5px solid #f0e6ff}
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
+  .chart-box{background:#faf5ff;border-radius:10px;padding:16px}
+  .chart-title{font-size:13px;font-weight:700;color:#7200D6;margin-bottom:12px}
+
+  /* ── FOOTER ── */
+  .footer{background:#7200D6;margin:0 32px;border-radius:0 0 12px 12px;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}
+  .footer-left{font-size:11px;color:rgba(255,255,255,.7)}
+  .footer-right{font-size:11px;color:#70E000;font-weight:700}
+
+  /* ── EMPTY STATE ── */
+  .empty-state{text-align:center;padding:48px;color:#bbb}
+  .empty-state p{font-size:14px;margin-top:8px}
+
+  /* ── SECTION HEADING ── */
+  .section-heading{font-size:13px;font-weight:700;color:#7200D6;text-transform:uppercase;letter-spacing:.5px;margin:0 32px 0;padding:16px 24px 8px;background:#fff;border-left:0.5px solid #e0e0e0;border-right:0.5px solid #e0e0e0;border-top:0.5px solid #f0e6ff}
+
+  @media(max-width:768px){
+    .upload-grid,.charts-grid{grid-template-columns:1fr}
+    .kpi-strip{grid-template-columns:repeat(3,1fr)}
+    .header,.upload-section,.progress-header,.kpi-strip,.table-section,.charts-section,.footer,.section-heading{margin-left:12px;margin-right:12px}
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div>
+    <div class="header-title">Meta vs Resultado · Junho 2026</div>
+    <div class="header-sub">Ativações · TPV · Projeção por Regional</div>
+  </div>
+  <div style="text-align:right">
+    <div class="header-logo">[ INSERIR LOGO MaisTODOS ]</div>
+    <div class="header-date" style="margin-top:8px" id="header-date">Carregando...</div>
+  </div>
+</div>
+
+<!-- UPLOAD SECTION -->
+<div class="upload-section">
+  <div class="upload-title">
+    <span>📂</span> Atualizar dados — faça upload dos arquivos para recalcular
+  </div>
+  <div class="upload-grid">
+    <div class="upload-card" id="card-meta">
+      <input type="file" accept=".xlsx,.xls" id="input-meta" onchange="loadMeta(this)">
+      <div class="upload-icon">🎯</div>
+      <div class="upload-label">META POR REGIONAL</div>
+      <div class="upload-hint">META_JULHO_POR_REGIONAL.xlsx</div>
+      <div class="upload-status" id="status-meta">Arquivo não carregado — usando dados pré-carregados</div>
+    </div>
+    <div class="upload-card" id="card-tpv">
+      <input type="file" accept=".xlsx,.xls" id="input-tpv" onchange="loadTPV(this)">
+      <div class="upload-icon">📊</div>
+      <div class="upload-label">RELATÓRIO TPV</div>
+      <div class="upload-hint">Relatório_TPV_*.xlsx</div>
+      <div class="upload-status" id="status-tpv">Arquivo não carregado — usando dados pré-carregados</div>
+    </div>
+  </div>
+</div>
+
+<!-- PROGRESS HEADER -->
+<div class="progress-header">
+  <h2>Progresso do Mês · Junho 2026</h2>
+  <div class="day-badge" id="day-badge">Dia 9 de 30 · 21 dias restantes</div>
+</div>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip" id="kpi-strip">
+  <div class="kpi-card">
+    <div class="kpi-label">Meta Ativações</div>
+    <div class="kpi-val" id="kpi-meta-atv">323</div>
+    <div class="kpi-sub">Total geral</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Ativações Realizadas</div>
+    <div class="kpi-val" id="kpi-real-atv">55</div>
+    <div class="kpi-sub" id="kpi-real-atv-sub">17,0% da meta</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Projeção Ativações</div>
+    <div class="kpi-val" id="kpi-proj-atv">183</div>
+    <div class="kpi-sub" id="kpi-proj-atv-sub">56,7% projetado</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">TPV Realizado</div>
+    <div class="kpi-val" id="kpi-real-tpv">R$ 93k</div>
+    <div class="kpi-sub" id="kpi-real-tpv-sub">23,1% da meta</div>
+  </div>
+  <div class="kpi-card total">
+    <div class="kpi-label">Projeção TPV</div>
+    <div class="kpi-val" id="kpi-proj-tpv">R$ 309k</div>
+    <div class="kpi-sub" id="kpi-proj-tpv-sub">77,1% projetado</div>
+  </div>
+</div>
+
+<!-- TABLE HEADING -->
+<div class="section-heading">Detalhamento por Regional</div>
+
+<!-- TABLE -->
+<div class="table-section">
+  <table>
+    <thead>
+      <tr>
+        <th>Regional</th>
+        <th style="text-align:right">Meta Atv.</th>
+        <th style="text-align:center">Atv. Realizada</th>
+        <th style="text-align:center">% Realizado</th>
+        <th style="text-align:center">Projeção Atv.</th>
+        <th style="text-align:right">Meta TPV</th>
+        <th style="text-align:center">TPV Realizado</th>
+        <th style="text-align:center">% Realizado</th>
+        <th style="text-align:center">Projeção TPV</th>
+        <th style="text-align:center">Status</th>
+      </tr>
+    </thead>
+    <tbody id="table-body">
+    </tbody>
+  </table>
+</div>
+
+<!-- CHARTS HEADING -->
+<div class="section-heading">Visualização</div>
+
+<!-- CHARTS -->
+<div class="charts-section">
+  <div class="charts-grid">
+    <div class="chart-box">
+      <div class="chart-title">Ativações — Realizado vs Meta vs Projeção</div>
+      <div style="position:relative;height:220px">
+        <canvas id="chart-atv" role="img" aria-label="Gráfico de ativações por regional"></canvas>
+      </div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">TPV — Realizado vs Meta vs Projeção</div>
+      <div style="position:relative;height:220px">
+        <canvas id="chart-tpv" role="img" aria-label="Gráfico de TPV por regional"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <div class="footer-left" id="footer-left">MaisTODOS · Relatório gerado automaticamente</div>
+  <div class="footer-right" id="footer-right">Atualizado: —</div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+// DEFAULT DATA (pre-loaded from uploaded files)
+// ════════════════════════════════════════════════
+const DEFAULT_DATA = {
+  today: new Date(2026,5,9),
+  daysInMonth: 30,
+  regionals: [
+    {name:'SP MINAS',     metaAtv:78,  metaTPV:102602.30, realAtv:4,  realTPV:38401.16},
+    {name:'INTERIOR',     metaAtv:74,  metaTPV:98754.72,  realAtv:12, realTPV:17881.33},
+    {name:'COSTA LESTE',  metaAtv:66,  metaTPV:64553.95,  realAtv:10, realTPV:10316.42},
+    {name:'CENTRO SUL',   metaAtv:55,  metaTPV:90632.03,  realAtv:19, realTPV:14751.74},
+    {name:'EQUATORIAL',   metaAtv:50,  metaTPV:44461.00,  realAtv:9,  realTPV:11447.15},
+  ]
+};
+
+let appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+appData.today = new Date(2026,5,9);
+
+let chartAtv = null;
+let chartTPV = null;
+
+// ════════════════════════════════════════════════
+// DATE UTILITIES
+// ════════════════════════════════════════════════
+function getDayInfo(d){
+  const day = d.getDate();
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  return {day, daysInMonth, remaining: daysInMonth - day};
+}
+
+function fmtDate(d){
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+// ════════════════════════════════════════════════
+// FORMAT HELPERS
+// ════════════════════════════════════════════════
+function fmtBRL(v){
+  if(v>=1000000) return 'R$ '+(v/1000000).toFixed(1)+'M';
+  if(v>=1000) return 'R$ '+Math.round(v/1000)+'k';
+  return 'R$ '+v.toFixed(0);
+}
+function fmtPct(v){return v.toFixed(1)+'%'}
+function barColor(pct){
+  if(pct>=100) return '#70E000';
+  if(pct>=60) return '#7200D6';
+  if(pct>=30) return '#f5a623';
+  return '#E5087E';
+}
+function chipClass(projPct){
+  if(projPct>=100) return 'chip-green';
+  if(projPct>=75) return 'chip-ok';
+  if(projPct>=50) return 'chip-warn';
+  return 'chip-danger';
+}
+function chipLabel(projPct){
+  if(projPct>=100) return '✓ Meta';
+  if(projPct>=75) return '▲ Quase';
+  if(projPct>=50) return '⚠ Atenção';
+  return '✗ Risco';
+}
+
+// ════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════
+function render(){
+  const {today, daysInMonth, regionals} = appData;
+  const {day, remaining} = getDayInfo(today);
+
+  // Header
+  document.getElementById('header-date').textContent =
+    'Atualizado: '+fmtDate(today);
+  document.getElementById('day-badge').textContent =
+    'Dia '+day+' de '+daysInMonth+' · '+remaining+' dias restantes';
+  document.getElementById('footer-right').textContent =
+    'Atualizado: '+fmtDate(today);
+
+  // Compute projection factor
+  const projFactor = daysInMonth / day;
+
+  // Compute each regional
+  const rows = regionals.map(r => {
+    const projAtv = Math.round(r.realAtv * projFactor);
+    const projTPV = Math.round(r.realTPV * projFactor * 100)/100;
+    const pctAtv = r.realAtv / r.metaAtv * 100;
+    const pctTPV = r.realTPV / r.metaTPV * 100;
+    const projPctAtv = projAtv / r.metaAtv * 100;
+    const projPctTPV = projTPV / r.metaTPV * 100;
+    return {...r, projAtv, projTPV, pctAtv, pctTPV, projPctAtv, projPctTPV};
+  });
+
+  // Totals
+  const totMetaAtv = rows.reduce((s,r)=>s+r.metaAtv,0);
+  const totMetaTPV = rows.reduce((s,r)=>s+r.metaTPV,0);
+  const totRealAtv = rows.reduce((s,r)=>s+r.realAtv,0);
+  const totRealTPV = rows.reduce((s,r)=>s+r.realTPV,0);
+  const totProjAtv = Math.round(totRealAtv * projFactor);
+  const totProjTPV = Math.round(totRealTPV * projFactor * 100)/100;
+  const totPctAtv = totRealAtv / totMetaAtv * 100;
+  const totPctTPV = totRealTPV / totMetaTPV * 100;
+  const totProjPctAtv = totProjAtv / totMetaAtv * 100;
+  const totProjPctTPV = totProjTPV / totMetaTPV * 100;
+
+  // KPIs
+  document.getElementById('kpi-meta-atv').textContent = totMetaAtv;
+  document.getElementById('kpi-real-atv').textContent = totRealAtv;
+  document.getElementById('kpi-real-atv-sub').textContent = fmtPct(totPctAtv)+' da meta';
+  document.getElementById('kpi-proj-atv').textContent = totProjAtv;
+  document.getElementById('kpi-proj-atv-sub').textContent = fmtPct(totProjPctAtv)+' projetado';
+  document.getElementById('kpi-real-tpv').textContent = fmtBRL(totRealTPV);
+  document.getElementById('kpi-real-tpv-sub').textContent = fmtPct(totPctTPV)+' da meta';
+  document.getElementById('kpi-proj-tpv').textContent = fmtBRL(totProjTPV);
+  document.getElementById('kpi-proj-tpv-sub').textContent = fmtPct(totProjPctTPV)+' projetado';
+
+  // Table
+  const tbody = document.getElementById('table-body');
+  tbody.innerHTML = '';
+
+  rows.forEach(r => {
+    const pctAtvCapped = Math.min(r.pctAtv, 100);
+    const pctTPVCapped = Math.min(r.pctTPV, 100);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="regional">${r.name}</td>
+      <td class="num">${r.metaAtv}</td>
+      <td class="center">${r.realAtv}</td>
+      <td class="center">
+        <div class="bar-wrap">
+          <div class="bar-bg"><div class="bar-fill" style="width:${pctAtvCapped}%;background:${barColor(r.pctAtv)}"></div></div>
+          <span class="bar-pct" style="color:${barColor(r.pctAtv)}">${fmtPct(r.pctAtv)}</span>
+        </div>
+      </td>
+      <td class="center"><strong>${r.projAtv}</strong><br><small style="color:#888">${fmtPct(r.projPctAtv)}</small></td>
+      <td class="num">${fmtBRL(r.metaTPV)}</td>
+      <td class="center">${fmtBRL(r.realTPV)}</td>
+      <td class="center">
+        <div class="bar-wrap">
+          <div class="bar-bg"><div class="bar-fill" style="width:${pctTPVCapped}%;background:${barColor(r.pctTPV)}"></div></div>
+          <span class="bar-pct" style="color:${barColor(r.pctTPV)}">${fmtPct(r.pctTPV)}</span>
+        </div>
+      </td>
+      <td class="center"><strong>${fmtBRL(r.projTPV)}</strong><br><small style="color:#888">${fmtPct(r.projPctTPV)}</small></td>
+      <td class="center">
+        <span class="chip ${chipClass(Math.min(r.projPctAtv, r.projPctTPV))}">${chipLabel(Math.min(r.projPctAtv, r.projPctTPV))}</span>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Total row
+  const trTot = document.createElement('tr');
+  trTot.className = 'total-row';
+  trTot.innerHTML = `
+    <td class="regional" style="color:#7200D6">TOTAL GERAL</td>
+    <td class="num">${totMetaAtv}</td>
+    <td class="center">${totRealAtv}</td>
+    <td class="center">
+      <div class="bar-wrap">
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(totPctAtv,100)}%;background:${barColor(totPctAtv)}"></div></div>
+        <span class="bar-pct" style="color:${barColor(totPctAtv)}">${fmtPct(totPctAtv)}</span>
+      </div>
+    </td>
+    <td class="center"><strong>${totProjAtv}</strong><br><small style="color:#888">${fmtPct(totProjPctAtv)}</small></td>
+    <td class="num">${fmtBRL(totMetaTPV)}</td>
+    <td class="center">${fmtBRL(totRealTPV)}</td>
+    <td class="center">
+      <div class="bar-wrap">
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(totPctTPV,100)}%;background:${barColor(totPctTPV)}"></div></div>
+        <span class="bar-pct" style="color:${barColor(totPctTPV)}">${fmtPct(totPctTPV)}</span>
+      </div>
+    </td>
+    <td class="center"><strong>${fmtBRL(totProjTPV)}</strong><br><small style="color:#888">${fmtPct(totProjPctTPV)}</small></td>
+    <td class="center"><span class="chip ${chipClass(Math.min(totProjPctAtv,totProjPctTPV))}">${chipLabel(Math.min(totProjPctAtv,totProjPctTPV))}</span></td>
+  `;
+  tbody.appendChild(trTot);
+
+  // Charts
+  renderCharts(rows, totMetaAtv, totMetaTPV, totRealAtv, totRealTPV, totProjAtv, totProjTPV);
+}
+
+// ════════════════════════════════════════════════
+// CHARTS
+// ════════════════════════════════════════════════
+function renderCharts(rows, totMetaAtv, totMetaTPV, totRealAtv, totRealTPV, totProjAtv, totProjTPV){
+  const labels = rows.map(r => r.name.replace('SAO PAULO MINAS','SP MINAS'));
+
+  if(chartAtv) chartAtv.destroy();
+  if(chartTPV) chartTPV.destroy();
+
+  chartAtv = new Chart(document.getElementById('chart-atv'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {label:'Meta', data: rows.map(r=>r.metaAtv), backgroundColor:'rgba(114,0,214,0.15)', borderColor:'#7200D6', borderWidth:2, borderDash:[4,4]},
+        {label:'Realizado', data: rows.map(r=>r.realAtv), backgroundColor:'#7200D6', borderRadius:4},
+        {label:'Projeção', data: rows.map(r=>r.projAtv), backgroundColor:'rgba(112,224,0,0.7)', borderColor:'#3a8a00', borderWidth:1, borderRadius:4},
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{font:{size:10,family:'Lexend'},autoSkip:false,maxRotation:30}},
+        y:{ticks:{font:{size:10}}}
+      }
+    }
+  });
+
+  chartTPV = new Chart(document.getElementById('chart-tpv'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {label:'Meta', data: rows.map(r=>Math.round(r.metaTPV)), backgroundColor:'rgba(114,0,214,0.15)', borderColor:'#7200D6', borderWidth:2},
+        {label:'Realizado', data: rows.map(r=>Math.round(r.realTPV)), backgroundColor:'#7200D6', borderRadius:4},
+        {label:'Projeção', data: rows.map(r=>Math.round(r.projTPV)), backgroundColor:'rgba(112,224,0,0.7)', borderColor:'#3a8a00', borderWidth:1, borderRadius:4},
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{font:{size:10,family:'Lexend'},autoSkip:false,maxRotation:30}},
+        y:{ticks:{font:{size:10}, callback: v => 'R$'+Math.round(v/1000)+'k'}}
+      }
+    }
+  });
+}
+
+// ════════════════════════════════════════════════
+// FILE LOADERS
+// ════════════════════════════════════════════════
+
+// META FILE LOADER
+function loadMeta(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const wb = XLSX.read(e.target.result, {type:'binary'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, {header:1});
+
+      // Find META ATIVAÇÃO block: look for row with "META ATIVAÇÃO"
+      let metaStartIdx = -1;
+      for(let i=0;i<data.length;i++){
+        const row = data[i];
+        if(row && row.some && row.some(cell => String(cell||'').toUpperCase().includes('META'))) {
+          metaStartIdx = i;
+          break;
+        }
+      }
+
+      if(metaStartIdx === -1){
+        alert('Formato não reconhecido. Verifique se é o arquivo META_JULHO_POR_REGIONAL.xlsx');
+        return;
+      }
+
+      const newRegionals = [];
+      const REGIONAL_MAP = {
+        'SP MINAS':'SP MINAS','INTERIOR':'INTERIOR','COSTA LESTE':'COSTA LESTE',
+        'CENTRO SUL':'CENTRO SUL','EQUATORIAL':'EQUATORIAL'
+      };
+
+      for(let i=metaStartIdx+1;i<data.length;i++){
+        const row = data[i];
+        if(!row || !row[1]) continue;
+        const name = String(row[1]||'').trim().toUpperCase();
+        if(name === 'TOTAL GERAL' || name === 'REGIONAL') continue;
+        const normName = REGIONAL_MAP[name] || name;
+        const metaAtv = parseFloat(row[2])||0;
+        const metaTPV = parseFloat(row[3])||0;
+        if(metaAtv > 0){
+          // Preserve existing real data if available
+          const existing = appData.regionals.find(r=>r.name===normName);
+          newRegionals.push({
+            name: normName,
+            metaAtv,
+            metaTPV,
+            realAtv: existing ? existing.realAtv : 0,
+            realTPV: existing ? existing.realTPV : 0,
+          });
+        }
+      }
+
+      if(newRegionals.length > 0){
+        appData.regionals = newRegionals;
+        document.getElementById('status-meta').textContent = '✓ Carregado: '+file.name;
+        document.getElementById('card-meta').classList.add('loaded');
+        document.getElementById('footer-left').textContent =
+          'Dados atualizados via upload · '+file.name;
+        render();
+      } else {
+        alert('Nenhum dado de meta encontrado no arquivo.');
+      }
+    } catch(err){
+      alert('Erro ao processar arquivo: '+err.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// TPV FILE LOADER
+function loadTPV(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const wb = XLSX.read(e.target.result, {type:'binary'});
+
+      // Find the right sheet (Relatório or first non-empty)
+      let wsName = wb.SheetNames[0];
+      for(const name of wb.SheetNames){
+        const ws = wb.Sheets[name];
+        const data = XLSX.utils.sheet_to_json(ws, {header:1});
+        if(data && data.length > 5) { wsName = name; break; }
+      }
+
+      const ws = wb.Sheets[wsName];
+      const data = XLSX.utils.sheet_to_json(ws, {header:1});
+
+      if(!data || data.length < 2){
+        alert('Planilha vazia ou formato não reconhecido.');
+        return;
+      }
+
+      // Find header row
+      let headerIdx = 0;
+      for(let i=0;i<Math.min(5,data.length);i++){
+        const row = data[i];
+        if(row && row.some && row.some(c => String(c||'').toLowerCase().includes('regional'))) {
+          headerIdx = i; break;
+        }
+      }
+
+      const headers = (data[headerIdx]||[]).map(h => String(h||'').toLowerCase().trim());
+      const colRegional = headers.findIndex(h => h.includes('regional'));
+      const colSafra = headers.findIndex(h => h.includes('safra'));
+      const colMesTrans = headers.findIndex(h => h.includes('m') && h.includes('s') && h.includes('tran'));
+      const colTPV = headers.findIndex(h => h === 'tpv');
+      const colTipo = headers.findIndex(h => h.includes('tipo') || h.includes('ppa'));
+
+      if(colRegional === -1 || colTPV === -1){
+        alert('Colunas obrigatórias não encontradas. Verifique se é o relatório de TPV correto.\nHeaders encontrados: '+headers.join(', '));
+        return;
+      }
+
+      // Detect report date from filename
+      const dateMatch = file.name.match(/(\d{2})_(\d{2})/);
+      let reportDay = new Date().getDate();
+      let reportMonth = new Date().getMonth();
+      let reportYear = new Date().getFullYear();
+      if(dateMatch){
+        reportDay = parseInt(dateMatch[1]);
+        reportMonth = parseInt(dateMatch[2]) - 1;
+      }
+      appData.today = new Date(reportYear, reportMonth, reportDay);
+
+      // Regional name normalization
+      const REGIONAL_MAP = {
+        'SAO PAULO MINAS':'SP MINAS','SP MINAS':'SP MINAS',
+        'INTERIOR':'INTERIOR','SP INTERIOR':'INTERIOR',
+        'COSTA LESTE':'COSTA LESTE','CENTRO SUL':'CENTRO SUL','EQUATORIAL':'EQUATORIAL'
+      };
+
+      // Determine current month for filtering
+      const currentMonth = String(appData.today.getMonth()+1).padStart(2,'0');
+      const currentYear = appData.today.getFullYear();
+      const monthStr = currentYear+'-'+currentMonth;
+
+      // Aggregate: ativações = unique CNPJs with safra = current month
+      // TPV = sum of TPV where mes_transacao = current month
+      const atvByRegional = {};
+      const tpvByRegional = {};
+      const atvCNPJSets = {};
+
+      for(let i=headerIdx+1;i<data.length;i++){
+        const row = data[i];
+        if(!row || row.length < 3) continue;
+
+        const regional = String(row[colRegional]||'').trim().toUpperCase();
+        const normRegional = REGIONAL_MAP[regional];
+        if(!normRegional) continue;
+
+        const tpv = parseFloat(row[colTPV])||0;
+        const cnpj = String(row[0]||'').trim();
+
+        // Safra (ativação)
+        if(colSafra !== -1){
+          const safraRaw = row[colSafra];
+          let safraStr = '';
+          if(safraRaw instanceof Date){
+            safraStr = safraRaw.getFullYear()+'-'+String(safraRaw.getMonth()+1).padStart(2,'0');
+          } else if(typeof safraRaw === 'number'){
+            // Excel serial date
+            const d = XLSX.SSF.parse_date_code(safraRaw);
+            if(d) safraStr = d.y+'-'+String(d.m).padStart(2,'0');
+          } else {
+            safraStr = String(safraRaw||'').substring(0,7);
+          }
+          const tipo = colTipo !== -1 ? String(row[colTipo]||'').trim() : 'PPA';
+          if(safraStr === monthStr && cnpj && tipo === 'PPA'){
+            if(!atvCNPJSets[normRegional]) atvCNPJSets[normRegional] = new Set();
+            atvCNPJSets[normRegional].add(cnpj);
+          }
+        }
+
+        // Mês Transação (TPV)
+        if(colMesTrans !== -1){
+          const mesRaw = row[colMesTrans];
+          let mesStr = '';
+          if(mesRaw instanceof Date){
+            mesStr = mesRaw.getFullYear()+'-'+String(mesRaw.getMonth()+1).padStart(2,'0');
+          } else if(typeof mesRaw === 'number' && mesRaw > 0){
+            const d = XLSX.SSF.parse_date_code(mesRaw);
+            if(d) mesStr = d.y+'-'+String(d.m).padStart(2,'0');
+          } else {
+            mesStr = String(mesRaw||'').substring(0,7);
+          }
+          if(mesStr === monthStr){
+            tpvByRegional[normRegional] = (tpvByRegional[normRegional]||0) + tpv;
+          }
+        }
+      }
+
+      // Convert sets to counts
+      for(const reg in atvCNPJSets){
+        atvByRegional[reg] = atvCNPJSets[reg].size;
+      }
+
+      // Update appData regionals with new real values
+      appData.regionals = appData.regionals.map(r => ({
+        ...r,
+        realAtv: atvByRegional[r.name] || 0,
+        realTPV: Math.round((tpvByRegional[r.name]||0)*100)/100,
+      }));
+
+      document.getElementById('status-tpv').textContent = '✓ Carregado: '+file.name;
+      document.getElementById('card-tpv').classList.add('loaded');
+      document.getElementById('footer-left').textContent =
+        'TPV atualizado via upload · '+file.name;
+      render();
+
+    } catch(err){
+      alert('Erro ao processar TPV: '+err.message+'\n'+err.stack);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
